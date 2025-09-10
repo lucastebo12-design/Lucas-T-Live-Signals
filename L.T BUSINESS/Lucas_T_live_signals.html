@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lucas T Live Signals</title>
+<style>
+body {
+    font-family: 'Arial', sans-serif;
+    background: linear-gradient(to right, #f0f4f7, #d9e2ec);
+    margin:0;
+    padding:20px;
+}
+h1 {
+    text-align: center;
+    color: #0a3d62;
+    text-shadow: 1px 1px 2px #ccc;
+}
+#signals {
+    max-width: 600px;
+    margin: 20px auto;
+    background: #fff;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    display: none;
+}
+.signal {
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    color: #fff;
+    font-weight: bold;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+.buy { background-color: #27ae60; }
+.sell { background-color: #c0392b; }
+#adminForm {
+    max-width: 600px;
+    margin: 20px auto;
+    padding: 15px;
+    background: #2c3e50;
+    border-radius: 12px;
+    display:none;
+    color: #fff;
+}
+#adminForm input {
+    margin: 5px;
+    padding: 8px;
+    width: 120px;
+    border-radius: 5px;
+    border: none;
+}
+#adminForm button {
+    padding: 8px 15px;
+    border-radius: 5px;
+    border: none;
+    background-color: #2980b9;
+    color: #fff;
+    font-weight: bold;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>Lucas T Live Signals</h1>
+
+<div id="adminForm">
+    <h3>Send Signal Manually</h3>
+    <input type="text" id="pair" placeholder="Pair (XAUUSD)">
+    <input type="text" id="action" placeholder="Action (Buy/Sell)">
+    <input type="number" id="price" placeholder="Price">
+    <input type="number" id="sl" placeholder="SL">
+    <input type="number" id="tp" placeholder="TP">
+    <button onclick="sendSignal()">Send</button>
+</div>
+
+<div id="signals"></div>
+
+<script>
+const signalsDiv = document.getElementById('signals');
+const adminForm = document.getElementById('adminForm');
+let isOwner = false;
+
+const ownerPassword = "Lucas123";
+const customerPasswords = ["Cust1", "Cust2", "Cust3"]; // Add more as needed
+
+let password = prompt("Enter password to access live signals:");
+
+if(password === ownerPassword){
+    isOwner = true;
+    signalsDiv.style.display = "block";
+    adminForm.style.display = "block";
+    connectWebSocket();
+} else if(customerPasswords.includes(password)){
+    isOwner = false;
+    signalsDiv.style.display = "block";
+    connectWebSocket();
+} else {
+    alert("Incorrect password! Access denied.");
+    document.body.innerHTML = "<h2 style='text-align:center;color:red;'>Access Denied</h2>";
+}
+
+let ws;
+function connectWebSocket() {
+    ws = new WebSocket("ws://localhost:8080"); // replace with deployed server URL
+
+    ws.onmessage = event => {
+        const signal = JSON.parse(event.data);
+        displaySignal(signal.pair, signal.action, signal.price, signal.sl, signal.tp);
+    };
+
+    ws.onclose = () => {
+        console.log("Connection closed. Reconnecting in 5s...");
+        setTimeout(connectWebSocket, 5000);
+    };
+}
+
+function displaySignal(pair, action, price, sl, tp) {
+    const div = document.createElement('div');
+    div.className = 'signal ' + (action.toLowerCase() === 'buy' ? 'buy' : 'sell');
+    div.innerHTML = `
+        <div><strong>${pair}</strong></div>
+        <div>Action: ${action}</div>
+        <div>Price: ${price}</div>
+        <div>SL: ${sl}</div>
+        <div>TP: ${tp}</div>
+    `;
+    signalsDiv.prepend(div);
+    if(signalsDiv.children.length > 10) {
+        signalsDiv.removeChild(signalsDiv.lastChild);
+    }
+}
+
+function sendSignal() {
+    if(!isOwner) return alert("Not authorized");
+    const pair = document.getElementById('pair').value;
+    const action = document.getElementById('action').value;
+    const price = document.getElementById('price').value;
+    const sl = document.getElementById('sl').value;
+    const tp = document.getElementById('tp').value;
+
+    if(!pair || !action || !price || !sl || !tp) return alert("Please fill all fields");
+
+    const signal = { type:"manual", pair, action, price, sl, tp };
+
+    ws.send(JSON.stringify(signal));
+    displaySignal(pair, action, price, sl, tp);
+
+    document.getElementById('pair').value = "";
+    document.getElementById('action').value = "";
+    document.getElementById('price').value = "";
+    document.getElementById('sl').value = "";
+    document.getElementById('tp').value = "";
+}
+</script>
+
+</body>
+</html>
